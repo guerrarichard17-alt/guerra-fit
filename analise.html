@@ -1,1 +1,102 @@
-<!DOCTYPE html><html><head><meta charset='utf-8'><title>Guerra Fit – Análise</title></head><body>analise não encontrada</body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guerra Fit – Evolução</title>
+  <link rel="icon" href="guerra-fit-icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0A0A0A">
+  <link rel="stylesheet" href="analise.css">
+</head>
+<body>
+  <header>
+    <h1>GUERRA<span>FIT</span> · Evolução</h1>
+    <a href="index.html">← Voltar ao app</a>
+  </header>
+  <main>
+    <section class="card">
+      <h2>Visão geral</h2>
+      <div class="kpis" id="kpis"></div>
+    </section>
+    <section class="card">
+      <h2>Por exercício</h2>
+      <p class="muted" style="font-size:12px;margin:0 0 8px">1RM estimado pela fórmula de Epley: carga × (1 + reps / 30). Evolução compara o melhor 1RM com o primeiro registro.</p>
+      <div class="scroll"><table id="tabelaEx"></table></div>
+    </section>
+    <section class="card">
+      <h2>Últimas 4 semanas</h2>
+      <div class="scroll"><table id="tabelaSemanas"></table></div>
+    </section>
+    <button id="btnCsv">Exportar CSV</button>
+  </main>
+
+  <script src="exercicios.js"></script>
+  <script>
+    const CHAVE_TREINOS = 'guerra_fit_treinos';
+    const nomes = Object.fromEntries(BibliotecaExercicios.map(e => [e.id, e.nome]));
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const e1rm = h => h.cargaMaxima * (1 + h.repeticoes / 30);
+    const fmtData = iso => new Date(iso).toLocaleDateString('pt-BR');
+
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(CHAVE_TREINOS)) || []; } catch (e) { hist = []; }
+    hist.sort((a, b) => new Date(a.data) - new Date(b.data));
+
+    function resumoPorExercicio(registros) {
+      const grupos = {};
+      registros.forEach(h => { (grupos[h.exercicioId] = grupos[h.exercicioId] || []).push(h); });
+      return Object.entries(grupos).map(([id, regs]) => {
+        const primeiro = regs[0], ultimo = regs[regs.length - 1];
+        const melhor = regs.reduce((a, b) => e1rm(b) > e1rm(a) ? b : a);
+        const evol = (e1rm(melhor) / e1rm(primeiro) - 1) * 100;
+        return { id, nome: nomes[id] || id, sessoes: regs.length, primeiro, ultimo, melhor, evol };
+      }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    }
+
+    function render() {
+      const dias = new Set(hist.map(h => h.data.slice(0, 10)));
+      const prs = resumoPorExercicio(hist);
+      const ultimo = hist.length ? fmtData(hist[hist.length - 1].data) : '—';
+      document.getElementById('kpis').innerHTML = [
+        ['Registros', hist.length], ['Dias com treino', dias.size],
+        ['Exercícios', prs.length], ['Último registro', ultimo]
+      ].map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+
+      const tEx = document.getElementById('tabelaEx');
+      if (!prs.length) { tEx.innerHTML = '<tr><td class="muted">Nenhuma carga registrada ainda. Registre na aba Cargas do app.</td></tr>'; }
+      else tEx.innerHTML = '<tr><th>Exercício</th><th>Registros</th><th>Primeiro</th><th>Melhor</th><th>Último</th><th>1RM est.</th><th>Evolução</th></tr>' +
+        prs.map(p => `<tr><td>${esc(p.nome)}</td><td>${p.sessoes}</td>
+          <td>${p.primeiro.cargaMaxima}kg×${p.primeiro.repeticoes}</td>
+          <td>${p.melhor.cargaMaxima}kg×${p.melhor.repeticoes}</td>
+          <td>${p.ultimo.cargaMaxima}kg×${p.ultimo.repeticoes} <span class="muted">(${fmtData(p.ultimo.data)})</span></td>
+          <td>${Math.round(e1rm(p.melhor))}kg</td>
+          <td class="${p.evol > 0 ? 'up' : p.evol < 0 ? 'down' : 'muted'}">${p.evol > 0 ? '+' : ''}${p.evol.toFixed(1)}%</td></tr>`).join('');
+
+      const semanas = [];
+      for (let i = 3; i >= 0; i--) {
+        const fim = new Date(Date.now() - i * 7 * 86400000);
+        const ini = new Date(fim.getTime() - 7 * 86400000);
+        const regs = hist.filter(h => { const d = new Date(h.data); return d > ini && d <= fim; });
+        const volume = regs.reduce((s, h) => s + h.cargaMaxima * h.repeticoes, 0);
+        semanas.push({ label: `${ini.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}–${fim.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`,
+          dias: new Set(regs.map(h => h.data.slice(0, 10))).size, registros: regs.length, volume });
+      }
+      document.getElementById('tabelaSemanas').innerHTML = '<tr><th>Semana</th><th>Dias</th><th>Registros</th><th>Volume (kg×reps)</th></tr>' +
+        semanas.map(s => `<tr><td>${s.label}</td><td>${s.dias}</td><td>${s.registros}</td><td>${Math.round(s.volume)}</td></tr>`).join('');
+    }
+
+    document.getElementById('btnCsv').addEventListener('click', () => {
+      const linhas = [['data', 'exercicio_id', 'exercicio', 'carga_kg', 'repeticoes', 'e1rm_kg']]
+        .concat(hist.map(h => [h.data, h.exercicioId, nomes[h.exercicioId] || h.exercicioId, h.cargaMaxima, h.repeticoes, e1rm(h).toFixed(1)]));
+      const csv = linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `guerra_fit_cargas_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+
+    render();
+  </script>
+</body>
+</html>

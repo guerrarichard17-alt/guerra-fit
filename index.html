@@ -266,6 +266,13 @@
             <input type="number" id="idade" min="14" max="90" step="1" value="42" required />
           </label>
           <label class="field">
+            <span>Sexo <em>(para a TMB)</em></span>
+            <select id="sexo" required>
+              <option value="M" selected>Masculino</option>
+              <option value="F">Feminino</option>
+            </select>
+          </label>
+          <label class="field">
             <span>Nível de Atividade</span>
             <select id="nivelAtividade" required>
               <option value="moderado">Moderado</option>
@@ -488,6 +495,18 @@
       <div id="historicoLista">
         <div class="empty-state small"><p>Nenhum registro ainda.</p></div>
       </div>
+
+      <h3 class="block-title">Evolução, Backup & Chat</h3>
+      <div class="card">
+        <button type="button" class="btn-secondary" id="btnResumoChat">Copiar resumo da semana para o chat</button>
+        <button type="button" class="btn-secondary" id="btnExportar">Exportar backup (.json)</button>
+        <label class="btn-secondary" style="display:block; text-align:center; box-sizing:border-box;">
+          Importar backup (.json)
+          <input type="file" id="inputImportar" accept="application/json,.json" style="display:none;" />
+        </label>
+        <a class="btn-secondary" href="analise.html" style="display:block; text-align:center; text-decoration:none; box-sizing:border-box;">Ver evolução (dashboard)</a>
+        <p id="backupStatus" style="font-size:0.8rem; color:var(--txt-2); margin:10px 0 0;"></p>
+      </div>
     </section>
     
     <div class="disclaimer">
@@ -544,6 +563,7 @@
   <!-- =================================================================
        JAVASCRIPT (MOTOR V9 - CHRONOS & SMART PERIODIZATION)
        ================================================================= -->
+  <script src="exercicios.js"></script>
   <script>
     
     /* ============================================================
@@ -609,7 +629,8 @@
       CALORIAS_POR_GRAMA: { proteina: 4, carboidrato: 4, gordura: 9 },
 
       calcularPlanoDiario(setup) {
-        const tmb = (10 * setup.peso) + (6.25 * setup.altura) - (5 * setup.idade) + 5;
+        const ajusteSexo = setup.sexo === 'F' ? -161 : 5; // Mifflin-St Jeor
+        const tmb = (10 * setup.peso) + (6.25 * setup.altura) - (5 * setup.idade) + ajusteSexo;
         const fator = this.FATOR_ATIVIDADE[setup.nivelAtividade] || this.FATOR_ATIVIDADE.intenso;
         const getd = tmb * fator;
 
@@ -817,25 +838,7 @@
       }
     };
 
-    /* ============================================================
-       ENGINE 4 — BIBLIOTECA DE EXERCÍCIOS
-       ============================================================ */
-    const BibliotecaExercicios = [
-      { id: "leg_press_hammer", nome: "Leg Press 45°", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/IZxyjW7MPJQ", dicas: "Controle a descida (3s). Empurre pelo calcanhar.", alerta_critico: "Não trave os joelhos." },
-      { id: "hack_squat_art", nome: "Hack Squat Articulado", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/uYumuL_G_V0", dicas: "Pés baixos na plataforma para recrutar mais o quadríceps.", alerta_critico: "Lombar colada no banco." },
-      { id: "extensora", nome: "Cadeira Extensora", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/m0FOpMEgero", dicas: "Peak Contraction: 2s segurando em cima.", alerta_critico: "Não levante o glúteo do banco." },
-      { id: "panturrilha_leg", nome: "Panturrilha no Leg Press", modalidade: "Musculação", video_url: "", dicas: "Alongamento máximo.", alerta_critico: "Joelho semi-flexionado." },
-      
-      { id: "hammer_chest_inc", nome: "Supino Inclinado Articulado", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/rT7DgCr-3pg", dicas: "Top sets pesados.", alerta_critico: "Cotovelos a 45 graus." },
-      { id: "peck_deck", nome: "Crucifixo Máquina", modalidade: "Musculação", video_url: "", dicas: "Aperte o peitoral no meio.", alerta_critico: "Não solte o peso de uma vez." },
-      { id: "shoulder_press_art", nome: "Desenvolvimento Articulado", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/2yjwXTZQDDI", dicas: "Empurre da linha da orelha.", alerta_critico: "Evite curvar muito a lombar." },
-      { id: "lateral_raise", nome: "Elevação Lateral", modalidade: "Musculação", video_url: "", dicas: "Movimento focado no cotovelo.", alerta_critico: "Não use trapézio." },
-
-      { id: "front_pulldown", nome: "Puxada Frontal Alta", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/eGo4IYlbE5g", dicas: "Foque em esticar as costas.", alerta_critico: "Não jogue o tronco excessivamente para trás." },
-      { id: "low_row_art", nome: "Remada Baixa Articulada", modalidade: "Musculação", video_url: "https://www.youtube.com/embed/9efgcAjQe7E", dicas: "Segure 2s no pico da contração.", alerta_critico: "Peito grudado no apoio." },
-      { id: "triceps_pulley", nome: "Tríceps Máquina / Corda", modalidade: "Musculação", video_url: "", dicas: "Estenda completamente o braço.", alerta_critico: "Ombros travados para baixo." },
-      { id: "biceps_curl", nome: "Rosca Máquina / Halter", modalidade: "Musculação", video_url: "", dicas: "Movimento isolado.", alerta_critico: "Mantenha o cotovelo fixo." }
-    ];
+    /* ENGINE 4 — BIBLIOTECA DE EXERCÍCIOS: carregada de exercicios.js */
 
     /* ============================================================
        ENGINE 5 — PERIODIZAÇÃO SMART SPLIT
@@ -929,6 +932,7 @@
         this.bindTabs(); 
         this.bindFormSetup();
         this.bindFormCarga();
+        this.bindBackup();
         this.bindBuscaExercicios(); 
         this.bindModal(); 
         this.renderExercicios();
@@ -980,7 +984,7 @@
 
           const setupData = {
             peso: parseFloat(this.$('#peso').value), altura: parseFloat(this.$('#altura').value),
-            idade: parseInt(this.$('#idade').value, 10), nivelAtividade: this.$('#nivelAtividade').value, 
+            idade: parseInt(this.$('#idade').value, 10), sexo: this.$('#sexo').value, nivelAtividade: this.$('#nivelAtividade').value, 
             objetivo: this.$('#objetivo').value, tipoDieta: this.$('#tipoDieta').value,
             horaTreinoBase: this.$('#horaTreinoBase').value,
             matrizSemana: matrizSemana
@@ -1232,6 +1236,82 @@
         });
       },
 
+      bindBackup() {
+        const status = msg => { this.$('#backupStatus').textContent = msg; };
+
+        this.$('#btnExportar').addEventListener('click', () => {
+          const backup = {
+            app: 'guerra-fit', versao: 2, exportadoEm: new Date().toISOString(),
+            setup: StorageEngine.obterSetup(), treinos: StorageEngine.obterHistoricoCompleto()
+          };
+          const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `guerra_fit_backup_${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          status(`Backup exportado com ${backup.treinos.length} registros.`);
+        });
+
+        this.$('#inputImportar').addEventListener('change', e => {
+          const file = e.target.files[0]; if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const dados = JSON.parse(reader.result);
+              if (!dados || dados.app !== 'guerra-fit' || !Array.isArray(dados.treinos)) throw new Error('formato');
+              const atuais = StorageEngine.obterHistoricoCompleto();
+              const chave = t => `${t.data}|${t.exercicioId}|${t.cargaMaxima}|${t.repeticoes}`;
+              const vistos = new Set(atuais.map(chave));
+              const novos = dados.treinos.filter(t => !vistos.has(chave(t)));
+              localStorage.setItem(StorageEngine.CHAVE_TREINOS, JSON.stringify(atuais.concat(novos)));
+              if (dados.setup && !StorageEngine.obterSetup()) StorageEngine.salvarSetup(dados.setup);
+              this.renderHistorico();
+              status(`Importação concluída: ${novos.length} registros novos (duplicados ignorados).`);
+            } catch (err) {
+              status('Arquivo inválido. Use um backup exportado pelo Guerra Fit.');
+            }
+            e.target.value = '';
+          };
+          reader.readAsText(file);
+        });
+
+        this.$('#btnResumoChat').addEventListener('click', async () => {
+          const texto = this.gerarResumoChat();
+          try { await navigator.clipboard.writeText(texto); status('Resumo copiado. Cole no chat de academia.'); }
+          catch (err) { window.prompt('Copie o resumo abaixo:', texto); }
+        });
+      },
+
+      gerarResumoChat() {
+        const setup = StorageEngine.obterSetup();
+        const hist = StorageEngine.obterHistoricoCompleto();
+        const agora = new Date();
+        const seteDias = new Date(agora.getTime() - 7 * 86400000);
+        const semana = hist.filter(h => new Date(h.data) >= seteDias);
+        const anteriores = hist.filter(h => new Date(h.data) < seteDias);
+        const e1rm = h => h.cargaMaxima * (1 + h.repeticoes / 30); // Epley
+        const linhas = [`RESUMO GUERRA FIT · ${agora.toLocaleDateString('pt-BR')} (últimos 7 dias)`];
+        if (setup) linhas.push(`Perfil: ${setup.peso}kg · ${setup.altura}cm · ${setup.idade} anos · objetivo ${setup.objetivo} · treino base ${setup.horaTreinoBase}`);
+        const dias = new Set(semana.map(h => h.data.slice(0, 10)));
+        linhas.push(`Dias com registro: ${dias.size} · Registros: ${semana.length}`);
+        const porEx = {};
+        semana.forEach(h => { (porEx[h.exercicioId] = porEx[h.exercicioId] || []).push(h); });
+        Object.entries(porEx).forEach(([id, regs]) => {
+          const melhor = regs.reduce((a, b) => e1rm(b) > e1rm(a) ? b : a);
+          const antes = anteriores.filter(h => h.exercicioId === id);
+          const melhorAntes = antes.length ? Math.max(...antes.map(e1rm)) : null;
+          let tag = '';
+          if (melhorAntes === null) tag = ' (primeiro registro)';
+          else if (e1rm(melhor) > melhorAntes) tag = ' (PR)';
+          else if (e1rm(melhor) < melhorAntes * 0.95) tag = ' (queda >5%)';
+          const nome = this.mapaExercicios[id]?.nome || id;
+          linhas.push(`- ${nome}: ${melhor.cargaMaxima}kg x ${melhor.repeticoes} (1RM est. ${Math.round(e1rm(melhor))}kg)${tag}`);
+        });
+        if (!semana.length) linhas.push('- Nenhuma carga registrada nos últimos 7 dias.');
+        return linhas.join('\n');
+      },
+
       renderHistorico() {
         const lista = this.$('#historicoLista');
         const historico = StorageEngine.obterHistoricoCompleto().sort((a, b) => new Date(b.data) - new Date(a.data)).slice(0, 20);
@@ -1248,7 +1328,7 @@
         const setup = StorageEngine.obterSetup();
         if (setup) {
           // Preenche form
-          this.$('#peso').value = setup.peso; this.$('#altura').value = setup.altura; this.$('#idade').value = setup.idade;
+          this.$('#peso').value = setup.peso; this.$('#altura').value = setup.altura; this.$('#idade').value = setup.idade; this.$('#sexo').value = setup.sexo || 'M';
           this.$('#nivelAtividade').value = setup.nivelAtividade; this.$('#objetivo').value = setup.objetivo; this.$('#tipoDieta').value = setup.tipoDieta;
           this.$('#horaTreinoBase').value = setup.horaTreinoBase;
           
